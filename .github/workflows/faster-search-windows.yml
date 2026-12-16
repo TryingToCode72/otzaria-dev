@@ -1,0 +1,57 @@
+name: Faster search Windows build (portable)
+
+on:
+  push:
+    branches: [faster-search]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache: true
+          cache-suffix: patched-engine
+      - name: Verify permanent Flutter Windows engine
+        uses: ./.github/actions/patched-flutter-engine
+        with:
+          arch: x64
+      - name: Fetch biographies data
+        uses: ./.github/actions/fetch-biographies
+      - name: Dependencies
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart run tool/generate_search_index.dart
+          dart run tool/generate_settings_l10n.dart
+          Select-String -Path pubspec.lock -Pattern 'otzaria_search_engine' -Context 0,8
+      - name: Build (the search engine is compiled from the faster-search branch)
+        shell: pwsh
+        env:
+          UseMultiToolTask: 'true'
+          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+        run: |
+          flutter build windows --release "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rel = 'build\windows\x64\runner\Release'
+          foreach ($d in 'msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            $src = Join-Path $env:SystemRoot "System32\$d"
+            if (Test-Path $src) { Copy-Item $src $rel -Force }
+          }
+          Get-ChildItem $rel | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: otzaria-faster-search-windows
+          path: build/windows/x64/runner/Release/
