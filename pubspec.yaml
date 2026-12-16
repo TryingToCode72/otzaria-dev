@@ -120,7 +120,11 @@ dependencies:
   collection: ^1.19.1
   # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
   flutter_rust_bridge: "2.13.0"
-  otzaria_search_engine: 7.6.1
+  # Faster search: engine 7.6.1 with Hebrew fast paths (same API and index format).
+  otzaria_search_engine:
+    git:
+      url: https://github.com/TryingToCode72/otzaria_search_engine
+      ref: faster-search
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
